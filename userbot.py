@@ -1,21 +1,13 @@
 import asyncio
 import os
 import random
+import sys
 import time
 
 from telethon import TelegramClient, events
 from telethon.tl.types import User
 
-from llm import (
-    HANDOFF_TOKEN,
-    HISTORY_LIMIT,
-    MODELS,
-    PERSONA_NAME,
-    generate_reply,
-    is_ai_question,
-    log,
-    typing_delay,
-)
+from llm import HISTORY_LIMIT, MODELS, PERSONA_NAME, generate_reply, log, typing_delay
 
 
 def csv(name: str) -> set[str]:
@@ -37,7 +29,6 @@ client = TelegramClient(SESSION, API_ID, API_HASH)
 enabled = True
 pending: dict[int, asyncio.Task] = {}
 paused_until: dict[int, float] = {}
-handed_off: set[int] = set()
 sending: set[int] = set()
 
 
@@ -95,23 +86,6 @@ async def build_history(chat_id: int, is_group: bool) -> list[dict]:
     return history
 
 
-async def hand_off(event, question: str) -> None:
-    # Stay paused until you write in this chat yourself (or send /ai on)
-    paused_until[event.chat_id] = float("inf")
-    handed_off.add(event.chat_id)
-    sender = await event.get_sender()
-    name = " ".join(filter(None, [sender.first_name, sender.last_name])) or "Someone"
-    if sender.username:
-        name += f" (@{sender.username})"
-    await client.send_message(
-        "me",
-        f"⚠️ {name} asked if they're talking to a bot:\n\n\"{question[:500]}\"\n\n"
-        "AI is paused in that chat. Reply there yourself and the AI will continue "
-        "from their next message.",
-    )
-    log.info("Handed off chat %s to you", event.chat_id)
-
-
 async def respond(event) -> None:
     chat_id = event.chat_id
     # Wait a bit so several quick messages get one combined answer
@@ -123,9 +97,6 @@ async def respond(event) -> None:
     history = await build_history(chat_id, not event.is_private)
     if not history or history[-1]["role"] != "user":
         return
-    if is_ai_question(history[-1]["content"]):
-        await hand_off(event, history[-1]["content"])
-        return
 
     started = time.time()
     try:
@@ -135,9 +106,6 @@ async def respond(event) -> None:
         log.exception("LLM request failed")
         return
     generation_time = time.time() - started
-    if parts == [HANDOFF_TOKEN]:
-        await hand_off(event, history[-1]["content"])
-        return
 
     sending.add(chat_id)
     try:
@@ -153,7 +121,6 @@ async def respond(event) -> None:
             await client.send_message(chat_id, part, reply_to=reply_to)
     finally:
         sending.discard(chat_id)
-    handed_off.discard(chat_id)
     log.info("Replied in chat %s (model took %.1fs)", chat_id, generation_time)
 
 
@@ -178,6 +145,8 @@ async def on_incoming(event):
         if not (event.mentioned or replied_to_me):
             return
     if paused_until.get(event.chat_id, 0) > time.time():
+        minutes = (paused_until[event.chat_id] - time.time()) / 60
+        log.info("Skipped message in chat %s: paused for %.0f more min because you typed there", event.chat_id, minutes)
         return
 
     old = pending.get(event.chat_id)
@@ -196,7 +165,6 @@ async def on_outgoing(event):
         if text == "/ai on":
             enabled = True
             paused_until.clear()
-            handed_off.clear()
         elif text == "/ai off":
             enabled = False
             for task in pending.values():
@@ -210,10 +178,7 @@ async def on_outgoing(event):
 
     if event.chat_id in sending or event.chat_id == me.id:
         return
-    if event.chat_id in handed_off:
-        # You answered the bot question yourself: the AI resumes on their next message
-        paused_until.pop(event.chat_id, None)
-        log.info("You replied in handed-off chat %s, AI resumes on their next message", event.chat_id)
+    if not PAUSE_AFTER_MANUAL:
         return
     # You typed yourself in this chat: step aside for a while
     paused_until[event.chat_id] = time.time() + PAUSE_AFTER_MANUAL
@@ -225,7 +190,12 @@ async def on_outgoing(event):
 def main():
     if not API_ID or not API_HASH:
         raise SystemExit("Set TELEGRAM_API_ID and TELEGRAM_API_HASH in .env (from https://my.telegram.org)")
-    client.start()
+    if sys.stdin is not None and sys.stdin.isatty():
+        client.start()
+    else:
+        client.loop.run_until_complete(client.connect())
+        if not client.loop.run_until_complete(client.is_user_authorized()):
+            raise SystemExit("This account isn't logged in. Log in from the dashboard first.")
     me = client.loop.run_until_complete(client.get_me())
     log.info(
         "Logged in as @%s, persona %s, model order: %s",

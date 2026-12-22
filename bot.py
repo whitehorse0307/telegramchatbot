@@ -15,7 +15,6 @@ from telegram.ext import (
 
 from llm import (
     GROUP_RANDOM_REPLY_CHANCE,
-    HANDOFF_TOKEN,
     HISTORY_LIMIT,
     MODELS,
     PERSONA_NAME,
@@ -73,9 +72,6 @@ async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception:
         log.exception("LLM request failed")
         return
-    if parts == [HANDOFF_TOKEN]:
-        parts = ["yeah i'm a bot lol"]
-
     histories[chat.id].append({"role": "assistant", "content": "\n||\n".join(parts)})
 
     for i, part in enumerate(parts):

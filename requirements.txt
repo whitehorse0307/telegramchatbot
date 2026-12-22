@@ -2,3 +2,4 @@ python-telegram-bot==21.6
 openai>=1.40.0
 python-dotenv>=1.0.1
 telethon>=1.36
+flask>=3.0

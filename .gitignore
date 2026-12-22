@@ -5,3 +5,5 @@ __pycache__/
 .venv/
 *.session
 *.session-journal
+prompts.json
+accounts.json
