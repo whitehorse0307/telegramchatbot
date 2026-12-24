@@ -114,7 +114,7 @@ ACCOUNT_DEFAULTS = {
     # channel admin bot: a separate project folder with its own main.py, .env and .venv
     "project_dir": "",
 }
-CHANNEL_BOT_DIR = Path.home() / "Desktop" / "Telegram bot"
+CHANNEL_BOT_DIR = ROOT / "Telegram bot"
 EDITABLE = {
     "label": str, "autostart": bool, "persona_name": str, "persona_description": str, "prompt_profile": str,
     "ai_bot": str, "allowed_chats": str, "ignored_chats": str, "reply_in_groups": bool,
@@ -176,6 +176,22 @@ def to_number(value, default):
         return default
 
 
+def project_path(project_dir: str) -> Path:
+    """Channel bot folders inside ROOT are stored relative to it, so moving the whole project keeps working."""
+    path = Path(project_dir or CHANNEL_BOT_DIR)
+    path = path if path.is_absolute() else ROOT / path
+    if not (path / "main.py").is_file() and (ROOT / path.name / "main.py").is_file():
+        path = ROOT / path.name  # the folder was moved into this project
+    return path.resolve()
+
+
+def stored_project_dir(path: Path) -> str:
+    try:
+        return str(path.relative_to(ROOT.resolve()))
+    except ValueError:
+        return str(path)
+
+
 def get_account(account_id: str) -> dict | None:
     return next((a for a in load_accounts() if a["id"] == account_id), None)
 
@@ -194,6 +210,8 @@ def update_account(account_id: str, **changes) -> dict | None:
 def public_account(a: dict) -> dict:
     data = {k: v for k, v in a.items() if k != "bot_token"}
     data["has_token"] = bool(a.get("bot_token"))
+    if a["type"] == "channel":
+        data["project_path"] = str(project_path(a["project_dir"]))
     if a["phone"]:
         data["phone"] = a["phone"][:4] + "•••" + a["phone"][-2:]
     runner = RUNNERS.get(a["id"])
@@ -253,7 +271,10 @@ class Runner:
             return
         self.qr = self.pair_code = self.pair_error = None
         if account["type"] == "channel":
-            project = Path(account["project_dir"])
+            project = project_path(account["project_dir"])
+            if not (project / "main.py").is_file():
+                self.logs.append(f"--- can't start: no main.py in {project} ---")
+                return
             venv_python = project / ".venv" / "Scripts" / "python.exe"
             python, script, cwd = (str(venv_python) if venv_python.exists() else PYTHON), "main.py", project
             env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
@@ -530,10 +551,10 @@ def create_account():
     elif kind == "whatsapp":
         account.update(session=f"whatsapp_{account['id']}", label=label or "WhatsApp")
     elif kind == "channel":
-        project = Path(str(data.get("project_dir", "")).strip().strip('"') or CHANNEL_BOT_DIR)
+        project = project_path(str(data.get("project_dir", "")).strip().strip('"'))
         if not (project / "main.py").is_file():
             return error(f"No main.py found in {project}")
-        if any(Path(a["project_dir"]) == project for a in load_accounts() if a["type"] == "channel"):
+        if any(project_path(a["project_dir"]) == project for a in load_accounts() if a["type"] == "channel"):
             return error("This channel bot is already added.")
         token = (dotenv_values(project / ".env").get("BOT_TOKEN") or "") if (project / ".env").exists() else ""
         username = ""
@@ -542,7 +563,7 @@ def create_account():
                 username = check_bot_token(token).get("username", "")
             except ValueError:
                 pass
-        account.update(project_dir=str(project), authorized=True, username=username,
+        account.update(project_dir=stored_project_dir(project), authorized=True, username=username,
                        label=label or "Channel admin bot")
     else:
         return error("Unknown account type")

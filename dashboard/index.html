@@ -1150,8 +1150,8 @@ function channelForm() {
     <div class="modal-b">
       <div class="form-error"></div>
       <div class="mfield"><label>Project folder</label>
-        <input class="input" id="m-dir" value="C:\\Users\\Bo\\Desktop\\Telegram bot" autocomplete="off">
-        <div class="help">The folder with main.py. The bot keeps using its own .env (token, owner, API keys) from that folder.</div></div>
+        <input class="input" id="m-dir" value="Telegram bot" autocomplete="off">
+        <div class="help">The folder with main.py, either a full path or a folder inside this project. The bot keeps using its own .env (token, owner, API keys) from that folder.</div></div>
       <div class="mfield"><label>Name in dashboard <span style="color:var(--faint);font-weight:400">(optional)</span></label>
         <input class="input" id="m-label" placeholder="Channel admin bot" maxlength="60"></div>
       <p class="lead" style="font-size:13px">Only run it from one place at a time. If it's already running in a terminal, stop it there first.</p>
@@ -1173,7 +1173,7 @@ function channelEditModal(a) {
       <div class="mfield"><label class="switch"><input type="checkbox" id="e-autostart" ${a.autostart ? "checked" : ""}>
         <span class="track"></span><span>Start automatically</span></label>
         <div class="help">Starts the bot whenever the dashboard starts.</div></div>
-      <div class="mfield"><label>Project folder</label><input class="input" value="${esc(a.project_dir)}" disabled>
+      <div class="mfield"><label>Project folder</label><input class="input" value="${esc(a.project_path || a.project_dir)}" disabled title="${esc(a.project_path || a.project_dir)}">
         <div class="help">Channels, posts, reposter sources and other settings are managed by chatting with the bot in Telegram (/help).</div></div>
     </div>
     <div class="modal-f"><button class="btn ghost" data-close>Cancel</button><button class="btn primary" id="e-save">${icon("check")}Save</button></div>`);

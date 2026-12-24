@@ -1,0 +1,7 @@
+.env
+bot.db
+promo_media/
+*.session
+*.session-journal
+__pycache__/
+.venv/
