@@ -13,6 +13,7 @@ import urllib.request
 from collections import deque
 from pathlib import Path
 
+import segno
 from dotenv import dotenv_values
 from flask import Flask, jsonify, request, send_from_directory
 from telethon import TelegramClient
@@ -24,12 +25,22 @@ from telethon.errors import (
     SessionPasswordNeededError,
 )
 
-from prompts import DEFAULT_STYLE, FORMAT_RULES, HONESTY_RULE, build_system_prompt, load_prompts, save_prompts
+from ai_bots import BOT_DEFAULTS, PROVIDERS, get_ai_bot, load_ai_bots, new_ai_bot_id, save_ai_bots
+from prompts import (
+    DEFAULT_STYLE,
+    FORMAT_RULES,
+    HONESTY_RULE,
+    build_system_prompt,
+    load_prompts,
+    new_profile_id,
+    save_prompts,
+)
 
 ROOT = Path(__file__).parent
 ENV_PATH = ROOT / ".env"
 ACCOUNTS_PATH = ROOT / "accounts.json"
 PYTHON = sys.executable
+WHATSAPP_DB_SUFFIXES = (".sqlite3", ".sqlite3-wal", ".sqlite3-shm", ".sqlite3-journal")
 
 # ---------------------------------------------------------------- global settings (.env)
 
@@ -85,6 +96,8 @@ ACCOUNT_DEFAULTS = {
     "autostart": False,
     "persona_name": "",
     "persona_description": "",
+    "prompt_profile": "",
+    "ai_bot": "",
     # Telegram user accounts
     "session": "",
     "phone": "",
@@ -98,10 +111,13 @@ ACCOUNT_DEFAULTS = {
     # bot accounts
     "bot_token": "",
     "group_reply_chance": 0.15,
+    # channel admin bot: a separate project folder with its own main.py, .env and .venv
+    "project_dir": "",
 }
+CHANNEL_BOT_DIR = Path.home() / "Desktop" / "Telegram bot"
 EDITABLE = {
-    "label": str, "autostart": bool, "persona_name": str, "persona_description": str,
-    "allowed_chats": str, "ignored_chats": str, "reply_in_groups": bool,
+    "label": str, "autostart": bool, "persona_name": str, "persona_description": str, "prompt_profile": str,
+    "ai_bot": str, "allowed_chats": str, "ignored_chats": str, "reply_in_groups": bool,
     "pause_minutes": float, "delay_min": float, "delay_max": float, "group_reply_chance": float,
 }
 accounts_lock = threading.RLock()
@@ -191,9 +207,12 @@ def account_env(a: dict) -> dict[str, str]:
         env["PERSONA_NAME"] = a["persona_name"]
     if a["persona_description"]:
         env["PERSONA_DESCRIPTION"] = a["persona_description"]
-    if a["type"] == "user":
+    env["PROMPT_PROFILE"] = a["prompt_profile"]
+    env["AI_BOT"] = a["ai_bot"]
+    if a["type"] in ("user", "whatsapp"):
         env.update({
             "USERBOT_SESSION": a["session"],
+            "WHATSAPP_SESSION": a["session"],
             "USERBOT_ALLOWED_CHATS": a["allowed_chats"],
             "USERBOT_IGNORED_CHATS": a["ignored_chats"],
             "USERBOT_REPLY_IN_GROUPS": "true" if a["reply_in_groups"] else "false",
@@ -217,6 +236,10 @@ class Runner:
         self.proc: subprocess.Popen | None = None
         self.logs: deque[str] = deque(maxlen=1000)
         self.started_at = 0.0
+        self.qr: str | None = None
+        self.pair_phone = ""
+        self.pair_code: str | None = None
+        self.pair_error: str | None = None
 
     @property
     def running(self) -> bool:
@@ -228,18 +251,29 @@ class Runner:
         account = get_account(self.account_id)
         if account is None:
             return
-        script = "userbot.py" if account["type"] == "user" else "bot.py"
+        self.qr = self.pair_code = self.pair_error = None
+        if account["type"] == "channel":
+            project = Path(account["project_dir"])
+            venv_python = project / ".venv" / "Scripts" / "python.exe"
+            python, script, cwd = (str(venv_python) if venv_python.exists() else PYTHON), "main.py", project
+            env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+        else:
+            python, cwd = PYTHON, ROOT
+            script = {"user": "userbot.py", "whatsapp": "whatsapp_bot.py"}.get(account["type"], "bot.py")
+            extra_env = {"WHATSAPP_PAIR_PHONE": self.pair_phone} if self.pair_phone else {}
+            env = {**os.environ, **account_env(account), **extra_env, "PYTHONIOENCODING": "utf-8"}
+        self.pair_phone = ""
         self.logs.append(f"--- starting {script} ---")
         self.proc = subprocess.Popen(
-            [PYTHON, "-u", script],
-            cwd=ROOT,
+            [python, "-u", script],
+            cwd=cwd,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
             encoding="utf-8",
             errors="replace",
-            env={**os.environ, **account_env(account), "PYTHONIOENCODING": "utf-8"},
+            env=env,
         )
         self.started_at = time.time()
         threading.Thread(target=self._pump, args=(self.proc,), daemon=True).start()
@@ -247,16 +281,36 @@ class Runner:
     def _pump(self, proc: subprocess.Popen) -> None:
         for line in proc.stdout:
             line = line.rstrip()
+            if line.startswith("WA_QR "):
+                self.qr = line[6:]
+                continue
+            if line.startswith("WA_PAIRCODE "):
+                self.pair_code = line[12:]
+                continue
+            if line.startswith("WA_PAIR_ERROR "):
+                self.pair_error = line[14:]
             self.logs.append(line)
-            match = re.search(r"Logged in as @(\w+)|Bot username: @(\w+)", line)
+            match = re.search(r"Logged in as @(\w+)|Bot username: @(\w+)|Bot @(\w+) is running", line)
             if match:
-                update_account(self.account_id, username=match.group(1) or match.group(2))
+                update_account(self.account_id, username=next(g for g in match.groups() if g))
+            match = re.search(r"WhatsApp connected as (\+\d+)", line)
+            if match:
+                self.qr = None
+                update_account(self.account_id, username="", phone=match.group(1), authorized=True)
+            if line == "WA_LOGGED_OUT":
+                update_account(self.account_id, authorized=False)
+        self.qr = None
         self.logs.append(f"--- stopped (exit code {proc.wait()}) ---")
 
     def stop(self) -> None:
         if not self.running:
             return
-        self.proc.terminate()
+        if os.name == "nt":
+            # A venv's python.exe is a launcher that spawns the real interpreter; kill the whole tree
+            # or the child keeps polling Telegram and the next start hits a getUpdates conflict.
+            subprocess.run(["taskkill", "/PID", str(self.proc.pid), "/T", "/F"], capture_output=True)
+        else:
+            self.proc.terminate()
         try:
             self.proc.wait(timeout=10)
         except subprocess.TimeoutExpired:
@@ -410,25 +464,42 @@ def restart_running() -> list[str]:
 @app.get("/api/prompts")
 def get_prompts():
     env = read_env()
+    prompts = load_prompts()
+    name, description = env.get("PERSONA_NAME", ""), env.get("PERSONA_DESCRIPTION", "")
     return jsonify({
-        **load_prompts(),
+        **prompts,
         "default_style": DEFAULT_STYLE,
         "fixed_rules": [FORMAT_RULES, HONESTY_RULE],
-        "preview": build_system_prompt(env.get("PERSONA_NAME", ""), env.get("PERSONA_DESCRIPTION", "")),
+        "previews": {p["id"]: build_system_prompt(name, description, p["id"]) for p in prompts["profiles"]},
     })
 
 
 @app.post("/api/prompts")
 def set_prompts():
     data = request.get_json(force=True) or {}
-    extra = []
-    for p in data.get("extra", []):
-        name = str(p.get("name", "")).strip()[:80]
-        text = str(p.get("text", "")).strip()[:50000]
-        if name or text:
-            extra.append({"name": name, "text": text, "enabled": bool(p.get("enabled", True))})
-    style = str(data.get("style", "")).strip()[:50000]
-    save_prompts({"style": style if style and style != DEFAULT_STYLE.strip() else "", "extra": extra})
+    profiles, seen = [], set()
+    for raw in data.get("profiles", []):
+        profile_id = re.sub(r"[^\w-]", "", str(raw.get("id", "")))[:32] or new_profile_id()
+        if profile_id in seen:
+            profile_id = new_profile_id()
+        seen.add(profile_id)
+        extra = []
+        for p in raw.get("extra", []):
+            name = str(p.get("name", "")).strip()[:80]
+            text = str(p.get("text", "")).strip()[:50000]
+            if name or text:
+                extra.append({"name": name, "text": text, "enabled": bool(p.get("enabled", True))})
+        style = str(raw.get("style", "")).strip()[:50000]
+        profiles.append({
+            "id": profile_id,
+            "name": str(raw.get("name", "")).strip()[:80] or "Untitled",
+            "style": style if style and style != DEFAULT_STYLE.strip() else "",
+            "extra": extra,
+        })
+    if not profiles:
+        return error("Keep at least one prompt profile.")
+    active = str(data.get("active", ""))
+    save_prompts({"active": active if active in seen else profiles[0]["id"], "profiles": profiles})
     return get_prompts()
 
 
@@ -456,6 +527,23 @@ def create_account():
         account.update(bot_token=token, username=info.get("username", ""), label=label or info.get("first_name", "Bot"))
     elif kind == "user":
         account.update(session=f"account_{account['id']}", label=label or "Telegram account")
+    elif kind == "whatsapp":
+        account.update(session=f"whatsapp_{account['id']}", label=label or "WhatsApp")
+    elif kind == "channel":
+        project = Path(str(data.get("project_dir", "")).strip().strip('"') or CHANNEL_BOT_DIR)
+        if not (project / "main.py").is_file():
+            return error(f"No main.py found in {project}")
+        if any(Path(a["project_dir"]) == project for a in load_accounts() if a["type"] == "channel"):
+            return error("This channel bot is already added.")
+        token = (dotenv_values(project / ".env").get("BOT_TOKEN") or "") if (project / ".env").exists() else ""
+        username = ""
+        if token:
+            try:
+                username = check_bot_token(token).get("username", "")
+            except ValueError:
+                pass
+        account.update(project_dir=str(project), authorized=True, username=username,
+                       label=label or "Channel admin bot")
     else:
         return error("Unknown account type")
     with accounts_lock:
@@ -482,6 +570,8 @@ def edit_account(account_id):
             changes[key] = number
         else:
             changes[key] = str(value).strip()[:20000]
+    if changes.get("ai_bot") and get_ai_bot(changes["ai_bot"]) is None:
+        return error("That AI bot no longer exists.")
     account = update_account(account_id, **changes)
     if account is None:
         return error("Account not found", 404)
@@ -502,8 +592,9 @@ def delete_account(account_id):
     if runner:
         runner.stop()
     run_async(login_cancel(account_id))
-    if account["type"] == "user" and account["session"]:
-        for suffix in (".session", ".session-journal"):
+    if account["type"] in ("user", "whatsapp") and account["session"]:
+        suffixes = (".session", ".session-journal") if account["type"] == "user" else WHATSAPP_DB_SUFFIXES
+        for suffix in suffixes:
             try:
                 (ROOT / f"{account['session']}{suffix}").unlink(missing_ok=True)
             except OSError:
@@ -520,7 +611,7 @@ def control(account_id, action):
         return error("Account not found", 404)
     if action not in ("start", "stop", "restart"):
         return error("Unknown action", 404)
-    if action != "stop" and account["type"] == "user" and not account["authorized"]:
+    if action != "stop" and account["type"] in ("user", "whatsapp") and not account["authorized"]:
         return error("Log in to this account first.")
     runner = runner_for(account_id)
     if action in ("stop", "restart"):
@@ -528,6 +619,53 @@ def control(account_id, action):
     if action in ("start", "restart"):
         runner.start()
     return jsonify(public_account(account))
+
+
+@app.post("/api/accounts/<account_id>/whatsapp-link")
+def whatsapp_link(account_id):
+    account = get_account(account_id)
+    if account is None or account["type"] != "whatsapp":
+        return error("Account not found", 404)
+    data = request.get_json(force=True) or {}
+    runner = runner_for(account_id)
+    if data.get("cancel"):
+        if not account["authorized"]:
+            runner.stop()
+        return jsonify({"cancelled": True})
+    if account["authorized"]:
+        return error("This WhatsApp is already linked.")
+    phone = re.sub(r"\D", "", str(data.get("phone", "")))
+    if data.get("phone") is not None and not re.fullmatch(r"\d{7,15}", phone):
+        return error("Enter the WhatsApp phone number with country code, like +380…")
+    runner.stop()
+    runner.pair_phone = phone
+    for suffix in WHATSAPP_DB_SUFFIXES:
+        try:
+            (ROOT / f"{account['session']}{suffix}").unlink(missing_ok=True)
+        except OSError:
+            pass
+    runner.start()
+    return jsonify({"started": True})
+
+
+@app.get("/api/accounts/<account_id>/whatsapp-link")
+def whatsapp_link_status(account_id):
+    account = get_account(account_id)
+    if account is None or account["type"] != "whatsapp":
+        return error("Account not found", 404)
+    runner = RUNNERS.get(account_id)
+    if account["authorized"]:
+        state = "linked"
+    elif runner and runner.running:
+        state = "qr" if runner.qr else "starting"
+    else:
+        state = "stopped"
+    qr = segno.make_qr(runner.qr).svg_data_uri(scale=6, border=2) if state == "qr" else None
+    return jsonify({
+        "state": state, "qr": qr, "phone": account["phone"],
+        "code": runner.pair_code if runner else None, "code_error": runner.pair_error if runner else None,
+        "logs": list(runner.logs)[-5:] if runner else [],
+    })
 
 
 @app.post("/api/accounts/<account_id>/login")
@@ -589,6 +727,10 @@ def all_logs():
 
 @app.post("/api/test-models")
 def test_models():
+    return jsonify(run_model_check({"AI_BOT": ""}))
+
+
+def run_model_check(extra_env: dict[str, str]) -> list[str]:
     try:
         result = subprocess.run(
             [PYTHON, "check_models.py"],
@@ -598,12 +740,125 @@ def test_models():
             encoding="utf-8",
             errors="replace",
             timeout=180,
-            env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+            env={**os.environ, "PYTHONIOENCODING": "utf-8", **extra_env},
         )
         lines = [l for l in result.stdout.splitlines() if l.startswith(("OK", "FAIL"))]
-        return jsonify(lines or result.stdout.splitlines()[-10:] or result.stderr.splitlines()[-10:])
+        return lines or result.stdout.splitlines()[-10:] or result.stderr.splitlines()[-10:]
     except subprocess.TimeoutExpired:
-        return jsonify(["Timed out after 180 seconds"])
+        return ["Timed out after 180 seconds"]
+
+
+# ---------------------------------------------------------------- AI bots (ai_bots.json)
+
+def public_ai_bot(b: dict) -> dict:
+    data = {k: v for k, v in b.items() if k != "api_key"}
+    data["has_key"] = bool(b["api_key"])
+    data["key_hint"] = b["api_key"][-4:] if len(b["api_key"]) >= 12 else ""
+    return data
+
+
+def clean_ai_bot(data: dict, current: dict) -> dict:
+    bot = {**BOT_DEFAULTS, **current}
+    if "name" in data:
+        bot["name"] = str(data["name"]).strip()[:60]
+    if "provider" in data:
+        bot["provider"] = str(data["provider"])
+    if "base_url" in data:
+        bot["base_url"] = str(data["base_url"]).strip()[:300]
+    if "models" in data:
+        names = [m.strip() for m in re.split(r"[,\n]", str(data["models"])) if m.strip()]
+        bot["models"] = ", ".join(dict.fromkeys(names))[:2000]
+    if data.get("clear_key") or bot["provider"] != current.get("provider", bot["provider"]):
+        bot["api_key"] = ""
+    if str(data.get("api_key", "")).strip():
+        bot["api_key"] = str(data["api_key"]).strip()[:500]
+    if "temperature" in data:
+        bot["temperature"] = to_number(data["temperature"], None)
+    if "fallback" in data:
+        bot["fallback"] = bool(data["fallback"])
+
+    if not bot["name"]:
+        raise ValueError("Give the AI bot a name.")
+    if bot["provider"] not in PROVIDERS:
+        raise ValueError("Unknown provider.")
+    if bot["provider"] == "custom":
+        if not re.fullmatch(r"https?://\S+", bot["base_url"]):
+            raise ValueError("Enter the API base URL, e.g. https://api.openai.com/v1")
+    else:
+        bot["base_url"] = ""
+    if not bot["models"]:
+        raise ValueError("Add at least one model.")
+    if bot["temperature"] is None or not 0 <= bot["temperature"] <= 2:
+        raise ValueError("Creativity must be between 0 and 2.")
+    return bot
+
+
+def restart_accounts_using(bot_id: str) -> list[str]:
+    restarted = []
+    for a in load_accounts():
+        runner = RUNNERS.get(a["id"])
+        if a["ai_bot"] == bot_id and runner and runner.running:
+            runner.stop()
+            runner.start()
+            restarted.append(a["id"])
+    return restarted
+
+
+@app.get("/api/ai-bots")
+def list_ai_bots():
+    return jsonify({
+        "bots": [public_ai_bot(b) for b in load_ai_bots()],
+        "providers": {k: label for k, (label, _, _) in PROVIDERS.items()},
+    })
+
+
+@app.post("/api/ai-bots")
+def create_ai_bot():
+    data = request.get_json(force=True) or {}
+    try:
+        bot = {"id": new_ai_bot_id(), **clean_ai_bot(data, {})}
+    except ValueError as e:
+        return error(str(e))
+    save_ai_bots([*load_ai_bots(), bot])
+    return jsonify(public_ai_bot(bot))
+
+
+@app.patch("/api/ai-bots/<bot_id>")
+def edit_ai_bot(bot_id):
+    data = request.get_json(force=True) or {}
+    bots = load_ai_bots()
+    index = next((i for i, b in enumerate(bots) if b["id"] == bot_id), None)
+    if index is None:
+        return error("AI bot not found", 404)
+    try:
+        bots[index] = {**clean_ai_bot(data, bots[index]), "id": bot_id}
+    except ValueError as e:
+        return error(str(e))
+    save_ai_bots(bots)
+    restarted = restart_accounts_using(bot_id) if data.get("restart") else []
+    return jsonify({**public_ai_bot(bots[index]), "restarted": restarted})
+
+
+@app.delete("/api/ai-bots/<bot_id>")
+def delete_ai_bot(bot_id):
+    bots = load_ai_bots()
+    if not any(b["id"] == bot_id for b in bots):
+        return error("AI bot not found", 404)
+    save_ai_bots([b for b in bots if b["id"] != bot_id])
+    with accounts_lock:
+        accounts = load_accounts()
+        for a in accounts:
+            if a["ai_bot"] == bot_id:
+                a["ai_bot"] = ""
+        save_accounts(accounts)
+    return jsonify({"ok": True})
+
+
+@app.post("/api/ai-bots/<bot_id>/test")
+def test_ai_bot(bot_id):
+    if get_ai_bot(bot_id) is None:
+        return error("AI bot not found", 404)
+    return jsonify(run_model_check({"AI_BOT": bot_id, "AI_BOT_ONLY": "1"}))
 
 
 def autostart() -> None:

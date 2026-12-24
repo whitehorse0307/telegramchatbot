@@ -7,7 +7,7 @@ import time
 from telethon import TelegramClient, events
 from telethon.tl.types import User
 
-from llm import HISTORY_LIMIT, MODELS, PERSONA_NAME, generate_reply, log, typing_delay
+from llm import AI_BOT_NAME, HISTORY_LIMIT, MODELS, PERSONA_NAME, generate_reply, log, typing_delay
 
 
 def csv(name: str) -> set[str]:
@@ -198,9 +198,10 @@ def main():
             raise SystemExit("This account isn't logged in. Log in from the dashboard first.")
     me = client.loop.run_until_complete(client.get_me())
     log.info(
-        "Logged in as @%s, persona %s, model order: %s",
+        "Logged in as @%s, persona %s, AI bot %s, model order: %s",
         me.username,
         PERSONA_NAME,
+        AI_BOT_NAME,
         ", ".join(map(str, MODELS)),
     )
     log.info("Send '/ai off' or '/ai on' to your Saved Messages to control it")

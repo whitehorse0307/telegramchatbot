@@ -41,10 +41,17 @@
   body {
     margin: 0; background: var(--bg); color: var(--text);
     font: 14px/1.55 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    -webkit-font-smoothing: antialiased;
+    -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
   }
-  button, input, textarea { font: inherit; color: inherit; }
+  button, input, textarea, select { font: inherit; color: inherit; }
   a { color: inherit; text-decoration: none; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .input:focus-visible { outline: none; }
+  * { scrollbar-width: thin; scrollbar-color: var(--border-2) transparent; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::selection { background: var(--accent-soft); }
 
   /* ---------- layout ---------- */
   .app { display: grid; grid-template-columns: var(--sidebar) 1fr; min-height: 100vh; }
@@ -77,8 +84,15 @@
     padding: 16px 32px; background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--border);
   }
-  .topbar h1 { font-size: 20px; margin: 0; letter-spacing: -.01em; }
+  .topbar h1 { font-size: 20px; margin: 0; letter-spacing: -.01em; line-height: 1.3; }
   .topbar p { margin: 0; color: var(--muted); font-size: 13px; }
+  .topbar-title { min-width: 0; }
+  .topbar #top-status { white-space: nowrap; flex: none; }
+  .m-logo {
+    display: none; width: 34px; height: 34px; border-radius: 10px; place-items: center; flex: none;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  }
+  .m-logo svg { width: 18px; height: 18px; color: #fff; }
   .topbar .spacer { flex: 1; }
   .content { padding: 28px 32px 120px; max-width: 1180px; width: 100%; }
 
@@ -88,7 +102,8 @@
   .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
   .card-h { display: flex; align-items: center; gap: 12px; padding: 18px 20px 0; }
-  .card-h h3 { margin: 0; font-size: 15px; }
+  .card-h > div:not(.icon-box) { flex: 1; min-width: 0; }
+  .card-h h3 { margin: 0; font-size: 15px; letter-spacing: -.005em; }
   .card-h p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
   .card-b { padding: 18px 20px 20px; }
   .icon-box {
@@ -151,6 +166,14 @@
     width: 100%; height: 40px; padding: 0 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-2);
     background: var(--bg-2); transition: border-color .15s, box-shadow .15s;
   }
+  .input::placeholder { color: var(--faint); }
+  .input:hover:not(:focus) { border-color: color-mix(in srgb, var(--border-2) 60%, var(--muted)); }
+  select.input {
+    appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 36px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a9aae' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center;
+  }
+  select.input option { background: var(--card); color: var(--text); }
   textarea.input { height: auto; min-height: 110px; padding: 10px 12px; resize: vertical; line-height: 1.5; }
   .input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   .input.has-suffix { padding-right: 56px; }
@@ -185,7 +208,6 @@
   .savebar.show { transform: none; }
   .savebar .msg { flex: 1; display: flex; align-items: center; gap: 10px; font-weight: 500; }
   .savebar .msg .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--yellow); }
-
   /* logs */
   .log-toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--border); }
   .seg { display: inline-flex; background: var(--bg-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 3px; }
@@ -213,12 +235,40 @@
   .model .provider { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); width: 82px; }
   .model .err { color: var(--muted); font-size: 12px; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+  .ai-bot-list { display: grid; gap: 10px; }
+  .ai-bot { background: var(--card-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; }
+  .ai-bot-head { display: flex; align-items: center; gap: 12px; }
+  .ai-bot-head .avatar { width: 38px; height: 38px; border-radius: 11px; flex: none; }
+  .ai-bot-head .avatar svg { width: 18px; height: 18px; }
+  .ai-bot-title { flex: 1; min-width: 0; }
+  .ai-bot-title h4 { margin: 0; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ai-bot-title p { margin: 3px 0 0; display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; min-width: 0; }
+  .ai-bot-title p span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ai-bot-tools { display: flex; gap: 2px; flex: none; }
+  .ai-bot .chips { margin-top: 10px; }
+  .ai-bot .model-list { margin-top: 10px; }
+  .ai-bot-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: 22px 12px; color: var(--muted); border: 1px dashed var(--border-2); border-radius: var(--radius-sm); }
+  .ai-bot-empty b { color: var(--text); }
+  .tag.ai { display: inline-flex; align-items: center; gap: 4px; color: var(--yellow); background: var(--yellow-soft); border-color: transparent; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+  .tag.ai svg { width: 11px; height: 11px; flex: none; }
+
+  .profile-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .profile-tab {
+    display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--border-2); background: var(--card-2); color: var(--muted); font: inherit; font-weight: 500;
+  }
+  .profile-tab:hover { border-color: var(--accent); color: var(--text); }
+  .profile-tab.editing { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .profile-tab .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+  .profile-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .profile-row .input { flex: 1; min-width: 180px; font-weight: 600; }
   .prompt-list { display: grid; gap: 12px; }
   .prompt-item { background: var(--card-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; transition: opacity .15s; }
   .prompt-item.off { opacity: .55; }
   .prompt-item .head { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
   .prompt-item .head .input { height: 36px; font-weight: 600; }
-  .prompt-item textarea.input { min-height: 90px; }
+  .prompt-item textarea.input { min-height: 220px; max-height: 70vh; }
+  .prompt-item .head .switch { flex: none; }
   .fixed {
     margin: 0; padding: 12px; background: var(--bg-2); border: 1px solid var(--border); border-radius: var(--radius-sm);
     font: 12px/1.6 var(--mono); white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow: auto; color: var(--muted);
@@ -230,18 +280,45 @@
     background: linear-gradient(135deg, var(--accent), #1d7fc0); font-weight: 700; font-size: 16px;
   }
   .avatar.bot { background: linear-gradient(135deg, var(--accent-2), #8e7cf0); }
+  .avatar.wa { background: linear-gradient(135deg, #25d366, #128c7e); }
+  .qr-box { display: grid; place-items: center; width: 264px; height: 264px; margin: 4px auto 14px; border-radius: 14px; background: #fff; border: 1px solid var(--border); }
+  .qr-box img { width: 248px; height: 248px; image-rendering: pixelated; }
+  .pair-code {
+    display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 96px; margin: 4px 0 14px; border-radius: 14px;
+    background: var(--bg-2); border: 1px solid var(--border); font: 700 38px/1 var(--mono); letter-spacing: .14em; color: var(--text);
+  }
+  .pair-code .sep { color: var(--faint); }
+  .pair-msg { color: var(--muted); padding: 20px; text-align: center; font: 500 13.5px/1.5 Inter, system-ui, "Segoe UI", sans-serif; letter-spacing: normal; }
+  .qr-steps { margin: 0 0 4px; padding-left: 20px; color: var(--muted); line-height: 1.8; }
   .avatar svg { width: 20px; height: 20px; }
-  .acct-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .acct-title h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tag { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 6px; background: var(--card-2); color: var(--muted); border: 1px solid var(--border); white-space: nowrap; }
-  .acct-tools { display: flex; gap: 2px; margin-left: auto; }
-  .acct-tools .btn { width: 34px; height: 34px; }
+  .acct { display: flex; flex-direction: column; padding: 18px; gap: 14px; transition: border-color .15s, transform .15s, box-shadow .15s; }
+  .acct:hover { border-color: var(--border-2); }
+  .acct-head { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+  .acct-title { flex: 1; min-width: 0; padding-top: 1px; }
+  .acct-title h3 { margin: 0; font-size: 15px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .acct-title p { margin: 4px 0 0; display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--muted); font-size: 12.5px; }
+  .acct-title .handle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tag { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 6px; background: var(--card-2); color: var(--muted); border: 1px solid var(--border); white-space: nowrap; flex: none; }
+  .tag.tg { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+  .tag.bot { color: #a29bfe; background: rgba(108,92,231,.14); border-color: transparent; }
+  .tag.wa { color: #25d366; background: rgba(37,211,102,.12); border-color: transparent; }
+  .acct-tools { display: flex; gap: 0; margin: -6px -8px 0 0; flex: none; }
+  .acct-tools .btn { width: 32px; height: 32px; color: var(--muted); }
+  .acct-tools .btn svg { width: 15px; height: 15px; }
+  .acct-status { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 24px; }
+  .acct-status .uptime { color: var(--muted); font-size: 12.5px; }
+  .acct-actions { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 8px; margin-top: auto; }
+  .acct-actions .btn { min-width: 0; padding: 0 10px; overflow: hidden; }
+  .acct-actions .btn.wide { grid-column: 1 / -1; }
   .add-card {
-    border: 1.5px dashed var(--border-2); border-radius: var(--radius); display: grid; place-items: center; gap: 8px;
-    min-height: 200px; color: var(--muted); cursor: pointer; background: transparent; transition: all .15s; padding: 20px;
+    border: 1.5px dashed var(--border-2); border-radius: var(--radius); display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 10px; text-align: center; min-height: 168px; color: var(--muted); cursor: pointer;
+    background: transparent; transition: all .15s; padding: 20px; font: inherit;
   }
   .add-card:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
-  .add-card .plus { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--card-2); font-size: 24px; }
+  .add-card .plus { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--card-2); border: 1px solid var(--border); transition: all .15s; }
+  .add-card .plus svg { width: 20px; height: 20px; }
+  .add-card:hover .plus { background: var(--accent); border-color: var(--accent); color: #fff; }
 
   /* modal */
   .modal-bg {
@@ -251,17 +328,21 @@
   .modal-bg.show { display: flex; }
   @keyframes fadein { from { opacity: 0; } }
   .modal {
-    width: 100%; max-width: 520px; max-height: calc(100vh - 40px); overflow: auto; background: var(--card);
-    border: 1px solid var(--border-2); border-radius: 18px; box-shadow: 0 24px 60px rgba(0,0,0,.45); animation: pop .2s ease;
+    width: 100%; max-width: 520px; max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); display: flex; flex-direction: column;
+    background: var(--card); border: 1px solid var(--border-2); border-radius: 18px; box-shadow: 0 24px 60px rgba(0,0,0,.45);
+    animation: pop .2s ease; overflow: hidden;
   }
   @keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.98); } }
-  .modal-h { display: flex; align-items: center; gap: 12px; padding: 20px 22px 6px; }
-  .modal-h h2 { margin: 0; font-size: 17px; flex: 1; }
-  .modal-b { padding: 12px 22px 8px; }
+  .modal-h { display: flex; align-items: center; gap: 12px; padding: 18px 22px 14px; border-bottom: 1px solid var(--border); flex: none; }
+  .modal-h h2 { margin: 0; font-size: 17px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .modal-h .icon-box { width: 34px; height: 34px; }
+  .modal-b { padding: 18px 22px 8px; overflow-y: auto; flex: 1; min-height: 0; overscroll-behavior: contain; }
   .modal-b p.lead { color: var(--muted); margin: 0 0 16px; }
-  .modal-f { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 22px 20px; }
-  .mfield { margin-bottom: 14px; }
+  .modal-f { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding: 14px 22px 18px; border-top: 1px solid var(--border); background: var(--card); flex: none; }
+  .modal-f:empty { display: none; }
+  .mfield { margin-bottom: 16px; }
   .mfield label { display: block; font-weight: 600; margin-bottom: 6px; }
+  .mfield label.switch { display: inline-flex; margin-bottom: 0; font-weight: 600; }
   .mfield .help { color: var(--muted); font-size: 12.5px; margin-top: 5px; }
   .mrow { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .choice { display: grid; gap: 12px; }
@@ -269,7 +350,8 @@
     display: flex; align-items: center; gap: 14px; text-align: left; padding: 16px; border-radius: 12px; cursor: pointer;
     background: var(--card-2); border: 1px solid var(--border-2); transition: all .15s;
   }
-  .choice button:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .choice button:hover { border-color: var(--accent); background: var(--accent-soft); transform: translateY(-1px); }
+  .choice button > div:last-child { min-width: 0; }
   .choice b { display: block; font-size: 15px; }
   .choice span { color: var(--muted); font-size: 13px; }
   .form-error { color: var(--red); background: var(--red-soft); border-radius: var(--radius-sm); padding: 9px 12px; margin-bottom: 14px; display: none; }
@@ -299,41 +381,84 @@
   .bottom-nav { display: none; }
 
   /* ---------- responsive ---------- */
-  @media (max-width: 1100px) {
-    .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 1240px) and (min-width: 901px) {
+    :root { --sidebar: 220px; }
+    .content { padding: 24px 24px 120px; }
+    .topbar { padding: 14px 24px; }
+    .savebar { left: calc(var(--sidebar) + 24px); right: 24px; }
   }
   @media (max-width: 900px) {
     .app { grid-template-columns: 1fr; }
     .sidebar { display: none; }
-    .topbar { padding: 14px 18px; padding-top: max(14px, env(safe-area-inset-top)); }
-    .content { padding: 18px 16px 150px; }
-    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .m-logo { display: grid; }
+    .topbar { padding: 12px 16px; padding-top: max(12px, env(safe-area-inset-top)); gap: 10px; }
+    .topbar h1 { font-size: 17px; }
+    .topbar p { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .content { padding: 16px 14px 160px; }
+    .grid { gap: 12px; }
+    .grid-2 { grid-template-columns: 1fr; }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .stat { flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; }
+    .stat .icon-box { width: 32px; height: 32px; border-radius: 9px; }
+    .stat .icon-box svg { width: 16px; height: 16px; }
+    .stat .v { font-size: 19px; }
+    .stat .l { font-size: 11.5px; line-height: 1.3; }
+    .card-h { padding: 16px 16px 0; flex-wrap: wrap; }
+    .card-b { padding: 14px 16px 16px; }
+    .card-h > .btn.primary { order: 3; width: 100%; }
     .field { grid-template-columns: 1fr; gap: 8px; }
-    .savebar { left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); }
+    .section-title { margin: 22px 0 10px; }
+    .savebar { left: 10px; right: 10px; bottom: calc(74px + env(safe-area-inset-bottom)); padding: 10px 10px 10px 14px; gap: 8px; }
     .bottom-nav {
-      display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; overflow-x: auto;
-      background: color-mix(in srgb, var(--bg-2) 92%, transparent); backdrop-filter: blur(14px);
+      display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; gap: 2px;
+      background: color-mix(in srgb, var(--bg-2) 92%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
       border-top: 1px solid var(--border); padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
-      scrollbar-width: none;
     }
-    .bottom-nav::-webkit-scrollbar { display: none; }
     .bottom-nav a {
-      flex: 1 0 68px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 4px;
-      border-radius: 10px; color: var(--muted); font-size: 11px; font-weight: 500;
+      flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 2px;
+      border-radius: 10px; color: var(--muted); font-size: 10.5px; font-weight: 500;
     }
-    .bottom-nav a svg { width: 21px; height: 21px; }
+    .bottom-nav a span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bottom-nav a svg { width: 20px; height: 20px; }
     .bottom-nav a.active { color: var(--accent); background: var(--accent-soft); }
-    .logs { height: calc(100vh - 330px); }
-    .acct-grid { grid-template-columns: 1fr; }
+    .logs { height: calc(100dvh - 340px); min-height: 260px; }
+    .log-toolbar { padding: 12px; gap: 8px; }
+    .log-toolbar .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+    .log-toolbar .seg::-webkit-scrollbar { display: none; }
+    .seg button { white-space: nowrap; }
+    .search { order: 3; flex-basis: 100%; }
+    .acct-grid { grid-template-columns: 1fr; gap: 12px; }
+    .acct { padding: 16px; }
+    .model { flex-wrap: wrap; row-gap: 6px; }
+    .model .err { max-width: 100%; flex-basis: 100%; white-space: normal; }
+    .profile-row .input { flex-basis: 100%; }
     .modal-bg { align-items: flex-end; padding: 0; }
-    .modal { max-width: none; border-radius: 18px 18px 0 0; max-height: 92vh; padding-bottom: env(safe-area-inset-bottom); }
+    .modal { max-width: none; border-radius: 20px 20px 0 0; max-height: 92vh; max-height: 92dvh; animation: sheet .25s ease; }
+    .modal::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 4px; background: var(--border-2); margin: 8px auto 0; flex: none; }
+    .modal-h { padding: 12px 18px 12px; }
+    .modal-b { padding: 16px 18px 8px; }
+    .modal-f { padding: 12px 18px calc(14px + env(safe-area-inset-bottom)); }
+    .modal-f .btn { flex: 1; }
+    .modal-f .btn.ghost { flex: 0 1 auto; }
     .mrow { grid-template-columns: 1fr; gap: 0; }
+    .toast-wrap { left: 12px; right: 12px; top: max(12px, env(safe-area-inset-top)); }
+    .toast { min-width: 0; }
     .hide-sm { display: none !important; }
   }
+  @keyframes sheet { from { transform: translateY(40px); opacity: 0; } }
   @media (max-width: 480px) {
-    .stat .v { font-size: 19px; }
     .btn-row .btn { flex: 1; }
-    .topbar h1 { font-size: 17px; }
+    .topbar p { display: none; }
+    .acct-actions .btn .lbl { display: none; }
+    .acct-actions { grid-template-columns: 1fr 44px 44px; }
+    .acct-actions .btn.wide { grid-column: 1 / -1; }
+    .savebar .msg span:last-child { font-size: 13px; }
+    .qr-box { width: 236px; height: 236px; }
+    .qr-box img { width: 220px; height: 220px; }
+    .pair-code { font-size: 30px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
   }
 </style>
 </head>
@@ -381,7 +506,8 @@
 
   <div class="main">
     <header class="topbar">
-      <div>
+      <div class="m-logo"><svg><use href="#i-send"/></svg></div>
+      <div class="topbar-title">
         <h1 id="page-title">Overview</h1>
         <p id="page-sub"></p>
       </div>
@@ -417,13 +543,31 @@
       <section class="page" data-page="prompts">
         <div class="card" style="margin-bottom:18px">
           <div class="card-h">
+            <div class="icon-box green"><svg><use href="#i-check"/></svg></div>
+            <div style="flex:1;min-width:0"><h3>Prompt profiles</h3><p>Make several prompt sets and pick the one the AI uses. Accounts can also pick their own in their settings.</p></div>
+            <button class="btn primary" id="add-profile">+ <span>New profile</span></button>
+          </div>
+          <div class="card-b">
+            <div class="profile-tabs" id="profile-tabs"></div>
+            <div class="profile-row">
+              <input class="input" id="profile-name" maxlength="80" placeholder="Profile name">
+              <button class="btn success" id="profile-activate">Use this profile</button>
+              <span class="pill on" id="profile-active-pill"><span class="dot"></span>In use</span>
+              <button class="btn" id="profile-copy">Duplicate</button>
+              <button class="btn danger" id="profile-delete">Delete</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:18px">
+          <div class="card-h">
             <div class="icon-box"><svg><use href="#i-msg"/></svg></div>
             <div style="flex:1;min-width:0"><h3>Writing style</h3><p>The main rules for how replies sound. One rule per line works best.</p></div>
             <button class="btn ghost" id="style-reset" title="Restore the original style"><svg><use href="#i-refresh"/></svg><span class="hide-sm">Reset</span></button>
           </div>
           <div class="card-b">
             <textarea class="input" id="style" style="min-height:190px" maxlength="50000"></textarea>
-            <div class="counter"><span id="style-count">0</span> / 4000</div>
+            <div class="counter"><span id="style-count">0</span> / 50000</div>
           </div>
         </div>
 
@@ -447,7 +591,7 @@
           <div class="card">
             <div class="card-h">
               <div class="icon-box green"><svg><use href="#i-eye"/></svg></div>
-              <div><h3>Full prompt preview</h3><p>Exactly what the AI receives, from your last save.</p></div>
+              <div><h3>Full prompt preview</h3><p>What the AI receives with this profile, from your last save.</p></div>
             </div>
             <div class="card-b"><pre class="fixed" id="prompt-preview" style="max-height:340px"></pre></div>
           </div>
@@ -499,7 +643,7 @@ const PAGES = [
   { id: "prompts", title: "Prompts", sub: "How the AI writes, plus your own instructions", icon: "msg" },
   { id: "models", title: "AI models", sub: "Providers, keys and fallback order", icon: "cpu", group: "AI models" },
   { id: "behavior", title: "Behavior", sub: "Context and typing simulation", icon: "sliders", group: "Behavior" },
-  { id: "accounts", title: "Accounts", sub: "Your Telegram accounts and bots", icon: "send", group: "Telegram API" },
+  { id: "accounts", title: "Accounts", sub: "Your Telegram accounts, bots and WhatsApp", icon: "send", group: "Telegram API" },
   { id: "logs", title: "Logs", sub: "Live output from every account", icon: "terminal" },
 ];
 const UNITS = {
@@ -571,13 +715,14 @@ function renderSettingsPages() {
   $("#settings-pages").innerHTML = PAGES.filter(p => p.group).map(p => {
     const items = settings.filter(s => s.group === p.group);
     return `<section class="page${page === p.id ? " active" : ""}" data-page="${p.id}">
-      ${p.id === "models" ? modelsCard() : ""}
+      ${p.id === "models" ? aiBotsCard() + `<div class="section-title">Default models</div>` + modelsCard() : ""}
       ${p.id === "accounts" ? `<div class="acct-grid" data-accounts style="margin-bottom:28px"></div>
         <div class="section-title">Telegram API</div>` : ""}
       <div class="card"><div class="card-b">${items.map(fieldHtml).join("")}</div></div>
     </section>`;
   }).join("");
   bindFields();
+  renderAiBots();
   accountsSig = "";
   renderAccounts();
 }
@@ -587,7 +732,7 @@ function fieldHtml(s) {
   let control;
   if (s.type === "textarea") {
     control = `<textarea class="input" id="${id}" name="${s.key}" maxlength="20000">${esc(s.value)}</textarea>
-      <div class="counter"><span data-count="${s.key}">${s.value.length}</span> / 1500</div>`;
+      <div class="counter"><span data-count="${s.key}">${s.value.length}</span> / 20000</div>`;
   } else if (s.type === "bool") {
     control = `<label class="switch"><input type="checkbox" id="${id}" name="${s.key}" ${s.value === "true" ? "checked" : ""}>
       <span class="track"></span><span data-switch-label="${s.key}">${s.value === "true" ? "On" : "Off"}</span></label>`;
@@ -636,24 +781,96 @@ function updateDirty() {
 
 /* ---------- prompts ---------- */
 let promptData = null;
+let promptState = null;
 let promptOriginal = "";
+let editingProfile = "";
+
+const editing = () => promptState.profiles.find(p => p.id === editingProfile);
+// Key order differs between the server's JSON and objects built here, so compare with sorted keys
+const canon = v => JSON.stringify(v, (_, x) => x && typeof x === "object" && !Array.isArray(x)
+  ? Object.fromEntries(Object.keys(x).sort().map(k => [k, x[k]])) : x);
+const newProfileId = () => Math.random().toString(16).slice(2, 10);
 
 async function loadPrompts() {
   promptData = await api("/api/prompts");
-  promptOriginal = JSON.stringify({ style: promptData.style, extra: promptData.extra });
+  promptOriginal = canon({ active: promptData.active, profiles: promptData.profiles });
   renderPrompts();
+  updateDirty();
 }
 
 function renderPrompts() {
-  const saved = JSON.parse(promptOriginal);
-  $("#style").value = saved.style;
-  $("#style-count").textContent = saved.style.length;
-  $("#prompt-list").innerHTML = "";
-  saved.extra.forEach(p => addPromptItem(p));
-  updatePromptEmpty();
+  promptState = JSON.parse(promptOriginal);
+  if (!editing()) editingProfile = promptState.active;
+  renderProfileEditor();
   $("#fixed-rules").textContent = promptData.fixed_rules.join("\n\n");
-  $("#prompt-preview").textContent = promptData.preview;
 }
+
+function renderProfileTabs() {
+  $("#profile-tabs").innerHTML = promptState.profiles.map(p => `<button type="button" data-profile="${esc(p.id)}"
+    class="profile-tab${p.id === editingProfile ? " editing" : ""}"${p.id === promptState.active ? ' title="In use"' : ""}>
+    ${p.id === promptState.active ? '<span class="dot"></span>' : ""}${esc(p.name.trim() || "Untitled")}</button>`).join("");
+  $$("[data-profile]").forEach(b => (b.onclick = () => {
+    syncProfile();
+    editingProfile = b.dataset.profile;
+    renderProfileEditor();
+  }));
+  const inUse = editingProfile === promptState.active;
+  $("#profile-activate").style.display = inUse ? "none" : "";
+  $("#profile-active-pill").style.display = inUse ? "" : "none";
+  $("#profile-delete").disabled = promptState.profiles.length < 2;
+}
+
+function renderProfileEditor() {
+  const p = editing();
+  $("#profile-name").value = p.name;
+  $("#style").value = p.style;
+  $("#style-count").textContent = p.style.length;
+  $("#prompt-list").innerHTML = "";
+  p.extra.forEach(x => addPromptItem(x));
+  updatePromptEmpty();
+  $("#prompt-preview").textContent = promptData.previews[p.id] || "Save to see the full prompt for this profile.";
+  renderProfileTabs();
+}
+
+function syncProfile() {
+  const p = editing();
+  p.name = $("#profile-name").value;
+  p.style = $("#style").value;
+  p.extra = $$("#prompt-list .prompt-item").map(el => ({
+    name: $('[data-p="name"]', el).value,
+    text: $('[data-p="text"]', el).value,
+    enabled: $('[data-p="enabled"]', el).checked,
+  }));
+}
+
+function editProfile(p, index = promptState.profiles.length) {
+  promptState.profiles.splice(index, 0, p);
+  editingProfile = p.id;
+  renderProfileEditor();
+  $("#profile-name").select();
+  updateDirty();
+}
+
+$("#add-profile").onclick = () => {
+  syncProfile();
+  editProfile({ id: newProfileId(), name: "New profile", style: promptData.default_style, extra: [] });
+};
+$("#profile-copy").onclick = () => {
+  syncProfile();
+  const p = editing();
+  editProfile({ ...structuredClone(p), id: newProfileId(), name: `${p.name} (copy)` }, promptState.profiles.indexOf(p) + 1);
+};
+$("#profile-delete").onclick = () => {
+  const p = editing();
+  if (promptState.profiles.length < 2 || !confirm(`Delete the profile "${p.name.trim() || "Untitled"}"?`)) return;
+  promptState.profiles = promptState.profiles.filter(x => x !== p);
+  if (promptState.active === p.id) promptState.active = promptState.profiles[0].id;
+  editingProfile = promptState.active;
+  renderProfileEditor();
+  updateDirty();
+};
+$("#profile-activate").onclick = () => { promptState.active = editingProfile; renderProfileTabs(); updateDirty(); };
+$("#profile-name").addEventListener("input", () => { syncProfile(); renderProfileTabs(); updateDirty(); });
 
 function addPromptItem(p = { name: "", text: "", enabled: true }, focus = false) {
   const el = document.createElement("div");
@@ -683,18 +900,12 @@ function updatePromptEmpty() {
 }
 
 function promptValues() {
-  return {
-    style: $("#style").value,
-    extra: $$("#prompt-list .prompt-item").map(el => ({
-      name: $('[data-p="name"]', el).value,
-      text: $('[data-p="text"]', el).value,
-      enabled: $('[data-p="enabled"]', el).checked,
-    })),
-  };
+  syncProfile();
+  return promptState;
 }
 
 function promptsDirty() {
-  return promptData !== null && JSON.stringify(promptValues()) !== promptOriginal;
+  return promptState !== null && canon(promptValues()) !== promptOriginal;
 }
 
 $("#add-prompt").onclick = () => { addPromptItem(undefined, true); updatePromptEmpty(); updateDirty(); };
@@ -742,22 +953,24 @@ async function save(restart) {
       : promptsChanged ? "Saved — prompts apply to the next reply" : "Settings saved");
     await loadSettings();
     await loadPrompts();
-    updateDirty();
     loadAccounts();
   } catch (e) {
     toast(e.message, "err");
   }
   btn.disabled = false;
+  updateDirty();
 }
 
 $("#save").onclick = () => save(false);
 $("#save-restart").onclick = () => save(true);
 $("#discard").onclick = () => { renderSettingsPages(); if (promptData) renderPrompts(); updateDirty(); toast("Changes discarded"); };
-window.addEventListener("beforeunload", e => { if (dirtyKeys().length) e.preventDefault(); });
+window.addEventListener("beforeunload", e => { if (dirtyKeys().length || promptsDirty()) e.preventDefault(); });
 
 /* ---------- accounts ---------- */
 let accountsSig = "";
-const accountName = a => a.label || (a.username ? "@" + a.username : a.type === "bot" ? "Bot" : "Telegram account");
+const accountName = a => a.label || (a.username ? "@" + a.username
+  : { bot: "Bot", whatsapp: "WhatsApp", channel: "Channel admin bot" }[a.type] || "Telegram account");
+const needsLogin = a => a.type !== "bot" && a.type !== "channel" && !a.authorized;
 
 async function loadAccounts() {
   try { accounts = await api("/api/accounts"); } catch { return; }
@@ -765,45 +978,44 @@ async function loadAccounts() {
 }
 
 function accountCard(a) {
-  const isUser = a.type === "user";
-  const needsLogin = isUser && !a.authorized;
-  const handle = a.username ? "@" + a.username : isUser ? (a.phone || "Not logged in") : "Bot";
-  return `<div class="card" data-acct="${a.id}">
-    <div class="card-h">
-      <div class="avatar ${isUser ? "" : "bot"}">${isUser ? esc(accountName(a).replace("@", "").slice(0, 1).toUpperCase() || "?") : icon("bot")}</div>
-      <div style="flex:1;min-width:0">
-        <div class="acct-title"><h3>${esc(accountName(a))}</h3><span class="tag">${isUser ? "Account" : "Bot"}</span></div>
-        <p>${esc(handle)}</p>
+  const isChannel = a.type === "channel", isBot = a.type === "bot" || isChannel, isWa = a.type === "whatsapp";
+  const handle = a.username ? "@" + a.username : isChannel ? "Channel admin bot" : isBot ? "Telegram bot" : (a.phone || (isWa ? "Not linked" : "Not logged in"));
+  const avatar = isChannel ? icon("send") : isBot ? icon("bot") : isWa ? icon("msg") : esc(accountName(a).replace("@", "").slice(0, 1).toUpperCase() || "?");
+  return `<div class="card acct" data-acct="${a.id}">
+    <div class="acct-head">
+      <div class="avatar ${isBot ? "bot" : isWa ? "wa" : ""}">${avatar}</div>
+      <div class="acct-title">
+        <h3 title="${esc(accountName(a))}">${esc(accountName(a))}</h3>
+        <p><span class="tag ${isBot ? "bot" : isWa ? "wa" : "tg"}">${isChannel ? "Channel admin" : isBot ? "Bot" : isWa ? "WhatsApp" : "Telegram"}</span><span class="handle">${esc(handle)}</span></p>
       </div>
       <div class="acct-tools">
-        <button class="btn ghost icon" data-edit title="Settings">${icon("edit")}</button>
-        <button class="btn ghost icon" data-logs title="Logs">${icon("terminal")}</button>
-        <button class="btn ghost icon danger" data-delete title="Remove">${icon("trash")}</button>
+        <button class="btn ghost icon" data-edit title="Settings" aria-label="Settings">${icon("edit")}</button>
+        <button class="btn ghost icon" data-logs title="Logs" aria-label="Logs">${icon("terminal")}</button>
+        <button class="btn ghost icon danger" data-delete title="Remove" aria-label="Remove">${icon("trash")}</button>
       </div>
     </div>
-    <div class="card-b">
-      <div class="row" style="display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap">
-        <span class="pill" data-pill><span class="dot"></span><span>Stopped</span></span>
-        <span style="color:var(--muted);font-size:12.5px" data-uptime></span>
-        ${a.autostart ? `<span class="tag" title="Starts with the dashboard">Auto-start</span>` : ""}
-      </div>
-      <div class="btn-row">
-        ${needsLogin
-          ? `<button class="btn primary" data-login>${icon("phone")}Log in</button>`
-          : `<button class="btn success" data-action="start">${icon("play")}Start</button>
-             <button class="btn" data-action="restart">${icon("refresh")}Restart</button>
-             <button class="btn danger" data-action="stop">${icon("stop")}Stop</button>`}
-      </div>
+    <div class="acct-status">
+      <span class="pill" data-pill><span class="dot"></span><span>Stopped</span></span>
+      <span class="uptime" data-uptime></span>
+      ${a.autostart ? `<span class="tag" title="Starts with the dashboard">Auto-start</span>` : ""}
+      ${aiBotName(a.ai_bot) ? `<span class="tag ai" title="AI bot: ${esc(aiBotName(a.ai_bot))}">${icon("bot")}${esc(aiBotName(a.ai_bot))}</span>` : ""}
+    </div>
+    <div class="acct-actions">
+      ${needsLogin(a)
+        ? `<button class="btn primary wide" data-login>${icon(isWa ? "msg" : "phone")}${isWa ? "Link WhatsApp" : "Log in"}</button>`
+        : `<button class="btn success" data-action="start">${icon("play")}Start</button>
+           <button class="btn" data-action="restart" title="Restart">${icon("refresh")}<span class="lbl">Restart</span></button>
+           <button class="btn danger" data-action="stop" title="Stop">${icon("stop")}<span class="lbl">Stop</span></button>`}
     </div>
   </div>`;
 }
 
 function renderAccounts() {
-  const sig = JSON.stringify(accounts.map(a => [a.id, a.label, a.username, a.phone, a.authorized, a.autostart]));
+  const sig = JSON.stringify(accounts.map(a => [a.id, a.label, a.username, a.phone, a.authorized, a.autostart, aiBotName(a.ai_bot)]));
   if (sig !== accountsSig) {
     accountsSig = sig;
     const addCard = `<button class="add-card" data-add-account><div class="plus">${icon("plus")}</div>
-      <div><b style="display:block;color:var(--text)">Add account</b>Telegram account or bot</div></button>`;
+      <div><b style="display:block;color:var(--text)">Add account</b>Telegram account, bot, channel bot or WhatsApp</div></button>`;
     for (const box of $$("[data-accounts]")) box.innerHTML = accounts.map(accountCard).join("") + addCard;
     bindAccountCards();
     renderLogTabs();
@@ -815,11 +1027,11 @@ function applyStatus() {
   for (const a of accounts) {
     const s = a.status;
     const state = s.running ? "on" : s.exit_code ? "err" : "";
-    const label = a.type === "user" && !a.authorized ? "Not logged in"
+    const label = needsLogin(a) ? (a.type === "whatsapp" ? "Not linked" : "Not logged in")
       : s.running ? "Running" : s.exit_code ? "Stopped with error" : "Stopped";
     for (const card of $$(`[data-acct="${a.id}"]`)) {
       const pill = $("[data-pill]", card);
-      pill.className = `pill ${a.type === "user" && !a.authorized ? "warn" : state}`;
+      pill.className = `pill ${needsLogin(a) ? "warn" : state}`;
       pill.lastElementChild.textContent = label;
       $("[data-uptime]", card).textContent = s.running ? `for ${fmtDuration(s.uptime)}` : "";
       const set = (action, disabled) => { const b = $(`[data-action="${action}"]`, card); if (b && !b.dataset.busy) b.disabled = disabled; };
@@ -864,7 +1076,9 @@ function bindAccountCards() {
 const acctOf = el => accounts.find(a => a.id === el.closest("[data-acct]").dataset.acct);
 
 async function deleteAccount(a) {
-  const extra = a.type === "user" ? "\n\nThis also deletes its login file from this computer. The Telegram account itself is not affected." : "";
+  const extra = a.type === "user" ? "\n\nThis also deletes its login file from this computer. The Telegram account itself is not affected."
+    : a.type === "whatsapp" ? "\n\nThis also deletes its login file from this computer. Also remove it in WhatsApp → Linked devices."
+    : a.type === "channel" ? "\n\nThe bot's folder, settings and data are not deleted." : "";
   if (!confirm(`Remove "${accountName(a)}" from the dashboard?${extra}`)) return;
   try {
     await api(`/api/accounts/${a.id}`, { method: "DELETE" });
@@ -886,6 +1100,10 @@ function closeModal() {
   if (loginState) {
     api(`/api/accounts/${loginState}/login`, { method: "POST", body: JSON.stringify({ step: "cancel" }) }).catch(() => {});
     loginState = null;
+  }
+  if (qrState) {
+    api(`/api/accounts/${qrState.id}/whatsapp-link`, { method: "POST", body: JSON.stringify({ cancel: true }) }).catch(() => {});
+    qrState = null;
   }
   loadAccounts();
 }
@@ -915,10 +1133,162 @@ function addModal() {
           <div><b>Telegram account</b><span>A real account. The AI replies as that person. Log in with phone number and code.</span></div></button>
         <button data-type="bot"><div class="avatar bot">${icon("bot")}</div>
           <div><b>Bot</b><span>A bot from @BotFather. Paste its token.</span></div></button>
+        <button data-type="whatsapp"><div class="avatar wa">${icon("msg")}</div>
+          <div><b>WhatsApp account</b><span>Your WhatsApp. The AI replies as you. Link it by scanning a QR code, like WhatsApp Web.</span></div></button>
+        <button data-type="channel"><div class="avatar bot">${icon("send")}</div>
+          <div><b>Channel admin bot</b><span>Your channel bot project (posting, scheduling, reposter, comments). Runs from its own folder and settings.</span></div></button>
       </div>
     </div><div class="modal-f"></div>`);
   $('[data-type="user"]', $("#modal")).onclick = () => userForm();
   $('[data-type="bot"]', $("#modal")).onclick = botForm;
+  $('[data-type="whatsapp"]', $("#modal")).onclick = whatsappForm;
+  $('[data-type="channel"]', $("#modal")).onclick = channelForm;
+}
+
+function channelForm() {
+  openModal(`${modalHead("Add channel admin bot", "send")}
+    <div class="modal-b">
+      <div class="form-error"></div>
+      <div class="mfield"><label>Project folder</label>
+        <input class="input" id="m-dir" value="C:\\Users\\Bo\\Desktop\\Telegram bot" autocomplete="off">
+        <div class="help">The folder with main.py. The bot keeps using its own .env (token, owner, API keys) from that folder.</div></div>
+      <div class="mfield"><label>Name in dashboard <span style="color:var(--faint);font-weight:400">(optional)</span></label>
+        <input class="input" id="m-label" placeholder="Channel admin bot" maxlength="60"></div>
+      <p class="lead" style="font-size:13px">Only run it from one place at a time. If it's already running in a terminal, stop it there first.</p>
+    </div>
+    <div class="modal-f"><button class="btn ghost" data-close>Cancel</button><button class="btn primary" id="m-submit">${icon("check")}Add</button></div>`);
+  const submit = $("#m-submit");
+  submit.onclick = () => submitting(submit, async () => {
+    const a = await api("/api/accounts", { method: "POST", body: JSON.stringify({ type: "channel", project_dir: $("#m-dir").value, label: $("#m-label").value }) });
+    toast(`Added ${accountName(a)}`);
+    closeModal();
+  });
+}
+
+function channelEditModal(a) {
+  openModal(`${modalHead(esc(accountName(a)), "edit")}
+    <div class="modal-b">
+      <div class="form-error"></div>
+      <div class="mfield"><label>Name in dashboard</label><input class="input" id="e-label" value="${esc(a.label)}" maxlength="60"></div>
+      <div class="mfield"><label class="switch"><input type="checkbox" id="e-autostart" ${a.autostart ? "checked" : ""}>
+        <span class="track"></span><span>Start automatically</span></label>
+        <div class="help">Starts the bot whenever the dashboard starts.</div></div>
+      <div class="mfield"><label>Project folder</label><input class="input" value="${esc(a.project_dir)}" disabled>
+        <div class="help">Channels, posts, reposter sources and other settings are managed by chatting with the bot in Telegram (/help).</div></div>
+    </div>
+    <div class="modal-f"><button class="btn ghost" data-close>Cancel</button><button class="btn primary" id="e-save">${icon("check")}Save</button></div>`);
+  $("#e-save").onclick = () => submitting($("#e-save"), async () => {
+    await api(`/api/accounts/${a.id}`, { method: "PATCH", body: JSON.stringify({ label: $("#e-label").value, autostart: $("#e-autostart").checked }) });
+    toast("Saved");
+    closeModal();
+  });
+}
+
+function whatsappForm() {
+  openModal(`${modalHead("Add a WhatsApp account", "msg")}
+    <div class="modal-b">
+      <div class="form-error"></div>
+      <div class="mfield"><label>Name in dashboard <span style="color:var(--faint);font-weight:400">(optional)</span></label>
+        <input class="input" id="m-label" placeholder="WhatsApp" maxlength="60"></div>
+      <p class="lead" style="font-size:13px">This uses an unofficial connection (the same way WhatsApp Web works). WhatsApp may ban numbers
+      that send automated messages, especially to strangers. Try it with a spare number first.</p>
+    </div>
+    <div class="modal-f"><button class="btn ghost" data-close>Cancel</button><button class="btn primary" id="m-submit">Show QR code</button></div>`);
+  const submit = $("#m-submit");
+  submit.onclick = () => submitting(submit, async () => {
+    const a = await api("/api/accounts", { method: "POST", body: JSON.stringify({ type: "whatsapp", label: $("#m-label").value }) });
+    await qrModal(a);
+  });
+  $("#m-label").addEventListener("keydown", e => e.key === "Enter" && submit.click());
+}
+
+let qrState = null;
+
+function pairPhoneForm(a) {
+  qrState = { id: a.id };
+  openModal(`${modalHead(`Link ${esc(accountName(a))}`, "msg")}
+    <div class="modal-b">
+      <div class="form-error"></div>
+      <div class="mfield"><label>WhatsApp phone number</label>
+        <input class="input" id="m-phone" type="tel" placeholder="+380 96 123 4567" autocomplete="tel">
+        <div class="help">With country code. You'll get an 8-character code to type into WhatsApp on that phone.</div></div>
+    </div>
+    <div class="modal-f"><button class="btn ghost" id="m-use-qr">Use QR code instead</button><button class="btn primary" id="m-submit">Get code</button></div>`);
+  $("#m-use-qr").onclick = () => qrModal(a).catch(e => toast(e.message, "err"));
+  const submit = $("#m-submit");
+  submit.onclick = () => submitting(submit, () => qrModal(a, $("#m-phone").value));
+  $("#m-phone").addEventListener("keydown", e => e.key === "Enter" && submit.click());
+}
+
+async function qrModal(a, phone = null) {
+  await api(`/api/accounts/${a.id}/whatsapp-link`, { method: "POST", body: JSON.stringify(phone === null ? {} : { phone }) });
+  const token = qrState = { id: a.id };
+  const byCode = phone !== null;
+  openModal(`${modalHead(`Link ${esc(accountName(a))}`, "msg")}
+    <div class="modal-b">
+      ${byCode
+        ? `<div class="pair-code" id="m-code"><span class="spin"></span></div>`
+        : `<div class="qr-box" id="m-qr"><span class="spin"></span></div>`}
+      <p class="lead" id="m-qr-status" style="text-align:center">Starting WhatsApp…</p>
+      <ol class="qr-steps">
+        <li>Open WhatsApp on your phone</li>
+        <li>Tap <b>Settings</b> (iPhone) or <b>⋮</b> (Android) → <b>Linked devices</b> → <b>Link a device</b></li>
+        ${byCode
+          ? `<li>Tap <b>Link with phone number instead</b> and type this code</li>`
+          : `<li>Scan this code</li>`}
+      </ol>
+    </div>
+    <div class="modal-f">
+      <button class="btn ghost" id="m-switch">${byCode ? "Use QR code instead" : "Link with phone number instead"}</button>
+      <button class="btn" id="m-retry" style="display:none">${icon("refresh")}Try again</button></div>`);
+  $("#m-switch").onclick = () => byCode ? qrModal(a).catch(e => toast(e.message, "err")) : pairPhoneForm(a);
+  $("#m-retry").onclick = () => byCode ? pairPhoneForm(a) : qrModal(a).catch(e => toast(e.message, "err"));
+  let lastQr = "", shownCode = "";
+  while (qrState === token) {
+    let r;
+    try { r = await api(`/api/accounts/${a.id}/whatsapp-link`); } catch { r = { state: "starting" }; }
+    if (qrState !== token) return;
+    if (r.state === "linked") {
+      qrState = null;
+      openModal(`${modalHead("WhatsApp linked", "check")}
+        <div class="modal-b" style="text-align:center;padding:10px 22px 4px">
+          <div class="avatar wa" style="margin:6px auto 12px;width:56px;height:56px">${icon("msg")}</div>
+          <b style="font-size:16px">${esc(accountName(a))}</b>
+          <p class="lead" style="margin-top:4px">${esc(r.phone || "")} · running now</p>
+        </div>
+        <div class="modal-f"><button class="btn primary" data-close>Done</button></div>`);
+      return;
+    }
+    const status = $("#m-qr-status");
+    const box = byCode ? $("#m-code") : $("#m-qr");
+    if (byCode && r.code_error) {
+      box.innerHTML = `<span class="pair-msg">Couldn't get a code</span>`;
+      status.textContent = r.code_error;
+      $("#m-retry").style.display = "";
+      api(`/api/accounts/${a.id}/whatsapp-link`, { method: "POST", body: JSON.stringify({ cancel: true }) }).catch(() => {});
+      qrState = null;
+      return;
+    }
+    if (byCode && r.code && r.code !== shownCode) {
+      shownCode = r.code;
+      const code = r.code.replace(/[^A-Za-z0-9]/g, "");
+      box.innerHTML = `${esc(code.slice(0, 4))}<span class="sep">-</span>${esc(code.slice(4))}`;
+      status.textContent = "Type this code into WhatsApp on your phone. It's valid for about 2 minutes.";
+    } else if (!byCode && r.state === "qr" && r.qr !== lastQr) {
+      lastQr = r.qr;
+      box.innerHTML = `<img alt="WhatsApp QR code" src="${r.qr}">`;
+      status.textContent = "Scan this code with WhatsApp. It refreshes by itself.";
+    } else if (r.state === "starting" && (lastQr || shownCode)) {
+      status.textContent = "Linked. Finishing login…";
+    } else if (r.state === "stopped") {
+      box.innerHTML = `<span class="pair-msg">The ${byCode ? "code" : "QR code"} expired or WhatsApp stopped.</span>`;
+      status.textContent = r.logs.filter(l => !l.startsWith("---")).pop() || "";
+      $("#m-retry").style.display = "";
+      qrState = null;
+      return;
+    }
+    await new Promise(res => setTimeout(res, 1500));
+  }
 }
 
 function botForm() {
@@ -1033,16 +1403,23 @@ function finishLogin(a, r) {
   });
 }
 
-function loginModal(a) { loginState = null; phoneStep(a); }
+function loginModal(a) {
+  loginState = null;
+  if (a.type === "whatsapp") qrModal(a).catch(e => toast(e.message, "err"));
+  else phoneStep(a);
+}
 
 function editModal(a) {
-  const isUser = a.type === "user";
+  if (a.type === "channel") return channelEditModal(a);
+  const isUser = a.type !== "bot";
+  const who = a.type === "whatsapp" ? "Phone numbers or contact names" : "Usernames or chat IDs";
   const num = (id, label, value, unit, help = "") => `<div class="mfield"><label>${label}</label>
     <div class="input-wrap"><input class="input has-suffix" type="number" min="0" step="any" id="${id}" value="${esc(value)}"><span class="suffix">${unit}</span></div>
     ${help ? `<div class="help">${help}</div>` : ""}</div>`;
   const toggle = (id, label, checked, help) => `<div class="mfield"><label class="switch"><input type="checkbox" id="${id}" ${checked ? "checked" : ""}>
     <span class="track"></span><span>${label}</span></label><div class="help">${help}</div></div>`;
   const defaultName = settings.find(s => s.key === "PERSONA_NAME")?.value || "";
+  const { profiles: savedProfiles = [], active: savedActive } = promptOriginal ? JSON.parse(promptOriginal) : {};
   openModal(`${modalHead(esc(accountName(a)), "edit")}
     <div class="modal-b">
       <div class="form-error"></div>
@@ -1052,12 +1429,23 @@ function editModal(a) {
       <div class="mfield"><label>Persona name</label><input class="input" id="e-pname" value="${esc(a.persona_name)}" placeholder="Default: ${esc(defaultName)}"></div>
       <div class="mfield"><label>Persona description</label>
         <textarea class="input" id="e-pdesc" maxlength="20000" placeholder="Leave empty to use the default persona from the Persona page">${esc(a.persona_description)}</textarea></div>
+      <div class="mfield"><label>Prompt profile</label>
+        <select class="input" id="e-profile">
+          <option value="">Same as Prompts page (${esc(savedProfiles.find(p => p.id === savedActive)?.name || "")})</option>
+          ${savedProfiles.map(p => `<option value="${esc(p.id)}" ${p.id === a.prompt_profile ? "selected" : ""}>${esc(p.name)}</option>`).join("")}
+        </select></div>
+      <div class="mfield"><label>AI bot</label>
+        <select class="input" id="e-aibot">
+          <option value="">Default models (AI models page)</option>
+          ${aiBots.map(b => `<option value="${esc(b.id)}" ${b.id === a.ai_bot ? "selected" : ""}>${esc(b.name)} · ${esc(aiProviders[b.provider] || b.provider)}</option>`).join("")}
+        </select>
+        <div class="help" id="e-aibot-help"></div></div>
       <div class="divider"></div>
       ${isUser ? `
         <div class="mfield"><label>Only reply to</label><input class="input" id="e-allowed" value="${esc(a.allowed_chats)}" placeholder="Everyone in private chats">
-          <div class="help">Usernames or chat IDs, comma-separated.</div></div>
+          <div class="help">${who}, comma-separated.</div></div>
         <div class="mfield"><label>Never reply to</label><input class="input" id="e-ignored" value="${esc(a.ignored_chats)}" placeholder="Nobody">
-          <div class="help">Usernames or chat IDs, comma-separated.</div></div>
+          <div class="help">${who}, comma-separated.</div></div>
         ${toggle("e-groups", "Reply in groups", a.reply_in_groups, "Only when someone mentions this account or replies to it.")}
         ${num("e-pause", "Pause after you type yourself", a.pause_minutes, "min", "0 = keep replying even after you write in a chat.")}
         <div class="mrow">${num("e-dmin", "Reply delay min", a.delay_min, "sec")}${num("e-dmax", "Reply delay max", a.delay_max, "sec")}</div>
@@ -1070,7 +1458,7 @@ function editModal(a) {
         : `<button class="btn primary" id="e-save">${icon("check")}Save</button>`}</div>`);
   const collect = () => {
     const v = id => $("#" + id)?.value;
-    const data = { label: v("e-label"), autostart: $("#e-autostart").checked, persona_name: v("e-pname"), persona_description: v("e-pdesc") };
+    const data = { label: v("e-label"), autostart: $("#e-autostart").checked, persona_name: v("e-pname"), persona_description: v("e-pdesc"), prompt_profile: v("e-profile"), ai_bot: v("e-aibot") };
     if (isUser) Object.assign(data, {
       allowed_chats: v("e-allowed"), ignored_chats: v("e-ignored"), reply_in_groups: $("#e-groups").checked,
       pause_minutes: v("e-pause"), delay_min: v("e-dmin"), delay_max: v("e-dmax"),
@@ -1083,11 +1471,199 @@ function editModal(a) {
     toast(r.restarted ? "Saved and restarted" : a.status.running ? "Saved — restart to apply" : "Saved");
     closeModal();
   };
+  const aiHelp = () => {
+    const b = aiBots.find(b => b.id === $("#e-aibot").value);
+    $("#e-aibot-help").innerHTML = b ? `Models: ${esc(modelList(b.models).join(" → "))}${b.fallback ? " → default models" : ""}`
+      : aiBots.length ? "Uses the default models from the AI models page." : `No AI bots yet. <a href="#models" data-close>Create one on the AI models page</a>.`;
+    for (const x of $$("#e-aibot-help [data-close]")) x.onclick = closeModal;
+  };
+  $("#e-aibot").onchange = aiHelp;
+  aiHelp();
   $("#e-save").onclick = () => submitting($("#e-save"), doSave(false));
   if ($("#e-apply")) $("#e-apply").onclick = () => submitting($("#e-apply"), doSave(true));
 }
 
+/* ---------- AI bots ---------- */
+let aiBots = [];
+let aiProviders = { gemini: "Gemini", openrouter: "OpenRouter", custom: "OpenAI-compatible" };
+const aiTests = {};
+const aiBotName = id => aiBots.find(b => b.id === id)?.name || "";
+const usedBy = b => accounts.filter(a => a.ai_bot === b.id);
+const modelList = s => s.split(",").map(x => x.trim()).filter(Boolean);
+const PROVIDER_HINTS = {
+  gemini: { models: "gemini-2.5-flash, gemini-flash-lite-latest", key: "Gemini API key" },
+  openrouter: { models: "deepseek/deepseek-chat-v3-0324:free, z-ai/glm-4.5-air:free", key: "OpenRouter API key" },
+  custom: { models: "gpt-4o-mini", key: "" },
+};
+
+async function loadAiBots() {
+  try {
+    const data = await api("/api/ai-bots");
+    aiBots = data.bots;
+    aiProviders = data.providers;
+  } catch { return; }
+  renderAiBots();
+  accountsSig = "";
+  renderAccounts();
+}
+
+function aiBotsCard() {
+  return `<div class="card">
+    <div class="card-h">
+      <div class="icon-box purple">${icon("bot")}</div>
+      <div><h3>AI bots</h3><p>Named AI setups with their own provider, key and models. Pick one per account in its settings.</p></div>
+      <button class="btn primary" data-add-ai-bot>${icon("plus")}New AI bot</button>
+    </div>
+    <div class="card-b"><div class="ai-bot-list" id="ai-bot-list"></div></div>
+  </div>`;
+}
+
+function renderAiBots() {
+  const box = $("#ai-bot-list");
+  if (!box) return;
+  box.innerHTML = aiBots.length ? aiBots.map(b => {
+    const users = usedBy(b).map(accountName);
+    const test = aiTests[b.id];
+    return `<div class="ai-bot" data-ai-bot="${b.id}">
+      <div class="ai-bot-head">
+        <div class="avatar bot">${icon("bot")}</div>
+        <div class="ai-bot-title">
+          <h4 title="${esc(b.name)}">${esc(b.name)}</h4>
+          <p><span class="tag">${esc(aiProviders[b.provider] || b.provider)}</span>
+            <span title="${esc(users.join(", "))}">${users.length ? `Used by ${esc(users.join(", "))}` : "Not used by any account"}</span></p>
+        </div>
+        <div class="ai-bot-tools">
+          <button class="btn ghost icon" data-ai-test title="Test models" aria-label="Test models" ${test === "running" ? "disabled" : ""}>
+            ${test === "running" ? `<span class="spin"></span>` : icon("zap")}</button>
+          <button class="btn ghost icon" data-ai-edit title="Edit" aria-label="Edit">${icon("edit")}</button>
+          <button class="btn ghost icon danger" data-ai-delete title="Delete" aria-label="Delete">${icon("trash")}</button>
+        </div>
+      </div>
+      <div class="chips">${chips(b.models)}${b.fallback ? `<span class="chip" style="background:var(--card);color:var(--muted)">then default models</span>` : ""}</div>
+      ${Array.isArray(test) ? `<div class="model-list">${test.map(modelResultHtml).join("")}</div>` : ""}
+    </div>`;
+  }).join("") : `<div class="ai-bot-empty"><b>No AI bots yet</b>
+    <span>All accounts use the default models below. Create an AI bot to give an account its own provider, key or models.</span></div>`;
+
+  for (const b of $$("[data-add-ai-bot]")) b.onclick = () => aiBotModal(null);
+  const botOf = el => aiBots.find(b => b.id === el.closest("[data-ai-bot]").dataset.aiBot);
+  for (const b of $$("[data-ai-edit]", box)) b.onclick = () => aiBotModal(botOf(b));
+  for (const b of $$("[data-ai-delete]", box)) b.onclick = () => deleteAiBot(botOf(b));
+  for (const b of $$("[data-ai-test]", box)) b.onclick = () => testAiBot(botOf(b));
+}
+
+async function testAiBot(b) {
+  aiTests[b.id] = "running";
+  renderAiBots();
+  try {
+    aiTests[b.id] = await api(`/api/ai-bots/${b.id}/test`, { method: "POST" });
+    const failed = aiTests[b.id].filter(l => l.startsWith("FAIL")).length;
+    toast(failed ? `${b.name}: ${failed} model${failed > 1 ? "s" : ""} failed` : `${b.name}: all models working`, failed ? "err" : "ok");
+  } catch (e) {
+    delete aiTests[b.id];
+    toast(e.message, "err");
+  }
+  renderAiBots();
+}
+
+async function deleteAiBot(b) {
+  const n = usedBy(b).length;
+  const extra = n ? `\n\n${n} account${n > 1 ? "s" : ""} will switch back to the default models.` : "";
+  if (!confirm(`Delete the AI bot "${b.name}"?${extra}`)) return;
+  try {
+    await api(`/api/ai-bots/${b.id}`, { method: "DELETE" });
+    delete aiTests[b.id];
+    toast(`Deleted ${b.name}`);
+    await loadAccounts();
+    await loadAiBots();
+  } catch (e) { toast(e.message, "err"); }
+}
+
+function aiBotModal(b) {
+  const bot = b || { name: "", provider: "gemini", base_url: "", models: "", temperature: 0.9, fallback: true, has_key: false };
+  const running = b ? usedBy(b).filter(a => a.status.running).length : 0;
+  openModal(`${modalHead(b ? esc(b.name) : "New AI bot", b ? "edit" : "bot")}
+    <div class="modal-b">
+      <div class="form-error"></div>
+      <div class="mfield"><label>Name</label><input class="input" id="ab-name" value="${esc(bot.name)}" maxlength="60" placeholder="e.g. Fast Gemini, Smart GPT"></div>
+      <div class="mfield"><label>Provider</label>
+        <select class="input" id="ab-provider">${Object.entries(aiProviders).map(([id, label]) =>
+          `<option value="${id}" ${id === bot.provider ? "selected" : ""}>${esc(label)}</option>`).join("")}</select>
+        <div class="help" id="ab-provider-help"></div></div>
+      <div class="mfield" id="ab-url-field"><label>API base URL</label>
+        <input class="input" id="ab-url" value="${esc(bot.base_url)}" placeholder="https://api.openai.com/v1">
+        <div class="help">Any OpenAI-compatible API: OpenAI, Groq, DeepSeek, Together, a local Ollama (http://localhost:11434/v1)…</div></div>
+      <div class="mfield"><label>API key</label>
+        <div class="input-wrap"><input class="input has-action" type="password" id="ab-key" autocomplete="new-password">
+          <button type="button" class="btn ghost icon input-action" id="ab-reveal" title="Show">${icon("eye")}</button></div>
+        <div class="help" id="ab-key-help"></div>
+        ${bot.has_key ? `<label class="switch" style="margin-top:10px"><input type="checkbox" id="ab-clear-key"><span class="track"></span><span>Remove the saved key</span></label>` : ""}
+      </div>
+      <div class="mfield"><label>Models</label>
+        <textarea class="input" id="ab-models" style="min-height:84px" placeholder="">${esc(modelList(bot.models).join("\n"))}</textarea>
+        <div class="help">One per line, tried in order. If one fails, the next one answers.</div>
+        <div class="chips" id="ab-chips"></div></div>
+      <div class="mfield"><label>Creativity</label>
+        <div class="input-wrap"><input class="input has-suffix" type="number" id="ab-temp" min="0" max="2" step="0.1" value="${esc(bot.temperature)}"><span class="suffix">0–2</span></div>
+        <div class="help">Lower = more predictable, higher = more varied. 0.9 is a good default for chatting.</div></div>
+      <div class="mfield"><label class="switch"><input type="checkbox" id="ab-fallback" ${bot.fallback ? "checked" : ""}><span class="track"></span><span>Fall back to the default models</span></label>
+        <div class="help">If all of this bot's models fail, try the default models from this page before giving up.</div></div>
+    </div>
+    <div class="modal-f">
+      <button class="btn ghost" data-close>Cancel</button>
+      ${running ? `<button class="btn" id="ab-save">Save</button><button class="btn primary" id="ab-apply">${icon("refresh")}Save &amp; restart</button>`
+        : `<button class="btn primary" id="ab-save">${icon("check")}${b ? "Save" : "Create"}</button>`}
+    </div>`);
+
+  const sync = () => {
+    const p = $("#ab-provider").value, hint = PROVIDER_HINTS[p] || PROVIDER_HINTS.custom;
+    $("#ab-url-field").style.display = p === "custom" ? "" : "none";
+    $("#ab-models").placeholder = hint.models.split(", ").join("\n");
+    $("#ab-provider-help").textContent = p === "gemini" ? "Google AI Studio. Free keys at aistudio.google.com."
+      : p === "openrouter" ? "Hundreds of models with one key. Free models end in :free." : "Use any service that speaks the OpenAI API.";
+    const saved = bot.has_key && p === bot.provider;
+    $("#ab-key").placeholder = saved ? `•••••••••${bot.key_hint ? bot.key_hint : ""} saved — type to replace` : hint.key ? "Leave empty to use the default key" : "Leave empty if the server needs no key";
+    $("#ab-key-help").textContent = hint.key
+      ? `Empty uses the ${hint.key} from the Default models section below. Add one here to use a separate key or account.`
+      : "Stored only on this computer, in ai_bots.json.";
+    $("#ab-chips").innerHTML = chips(modelsValue());
+  };
+  const modelsValue = () => $("#ab-models").value.split(/[\n,]/).map(x => x.trim()).filter(Boolean).join(", ");
+  $("#ab-provider").onchange = sync;
+  $("#ab-models").oninput = () => { $("#ab-chips").innerHTML = chips(modelsValue()); };
+  $("#ab-reveal").onclick = () => { const k = $("#ab-key"); k.type = k.type === "password" ? "text" : "password"; };
+  sync();
+
+  const doSave = restart => async () => {
+    const data = {
+      name: $("#ab-name").value, provider: $("#ab-provider").value, base_url: $("#ab-url").value,
+      api_key: $("#ab-key").value, clear_key: $("#ab-clear-key")?.checked || false,
+      models: modelsValue(), temperature: $("#ab-temp").value, fallback: $("#ab-fallback").checked, restart,
+    };
+    const r = await api(b ? `/api/ai-bots/${b.id}` : "/api/ai-bots", { method: b ? "PATCH" : "POST", body: JSON.stringify(data) });
+    delete aiTests[r.id];
+    toast(!b ? `Created ${r.name}` : r.restarted?.length ? `Saved and restarted ${r.restarted.length} account${r.restarted.length > 1 ? "s" : ""}`
+      : running ? "Saved — restart its accounts to apply" : "Saved");
+    closeModal();
+    await loadAiBots();
+  };
+  $("#ab-save").onclick = () => submitting($("#ab-save"), doSave(false));
+  if ($("#ab-apply")) $("#ab-apply").onclick = () => submitting($("#ab-apply"), doSave(true));
+}
+
 /* ---------- models ---------- */
+function modelResultHtml(l) {
+  const m = l.match(/^(OK|FAIL)\s+(\w+)\/(\S+?):\s+(.*)$/);
+  if (!m) return `<div class="model"><span class="name">${esc(l)}</span></div>`;
+  const [, ok, provider, name, detail] = m;
+  return `<div class="model">
+    <span class="pill ${ok === "OK" ? "on" : "err"}">${ok === "OK" ? "Working" : "Failed"}</span>
+    <span class="provider">${esc(provider)}</span>
+    <span class="name" title="${esc(name)}">${esc(name)}</span>
+    ${ok === "FAIL" ? `<span class="err" title="${esc(detail)}">${esc(detail)}</span>` : ""}
+  </div>`;
+}
+
 function modelsCard() {
   return `<div class="card" style="margin-bottom:18px">
     <div class="card-h">
@@ -1106,17 +1682,7 @@ async function testModels() {
   $("#model-list").innerHTML = `<div class="empty" style="padding:16px">Testing models, this can take up to a minute…</div>`;
   try {
     const lines = await api("/api/test-models", { method: "POST" });
-    $("#model-list").innerHTML = lines.map(l => {
-      const m = l.match(/^(OK|FAIL)\s+(\w+)\/(\S+?):\s*(.*)$/);
-      if (!m) return `<div class="model"><span class="name">${esc(l)}</span></div>`;
-      const [, ok, provider, name, detail] = m;
-      return `<div class="model">
-        <span class="pill ${ok === "OK" ? "on" : "err"}">${ok === "OK" ? "Working" : "Failed"}</span>
-        <span class="provider">${esc(provider)}</span>
-        <span class="name" title="${esc(name)}">${esc(name)}</span>
-        ${ok === "FAIL" ? `<span class="err" title="${esc(detail)}">${esc(detail)}</span>` : ""}
-      </div>`;
-    }).join("");
+    $("#model-list").innerHTML = lines.map(modelResultHtml).join("");
     const failed = lines.filter(l => l.startsWith("FAIL")).length;
     toast(failed ? `${failed} model${failed > 1 ? "s" : ""} failed` : "All models working", failed ? "err" : "ok");
   } catch (e) {
@@ -1224,7 +1790,7 @@ renderNav();
 go();
 loadSettings().then(go);
 loadPrompts();
-loadAccounts().then(() => refreshLogs(true));
+loadAccounts().then(() => { refreshLogs(true); loadAiBots(); });
 setInterval(() => { loadAccounts(); refreshLogs(); }, 2000);
 </script>
 </body>

@@ -14,6 +14,7 @@ from telegram.ext import (
 )
 
 from llm import (
+    AI_BOT_NAME,
     GROUP_RANDOM_REPLY_CHANCE,
     HISTORY_LIMIT,
     MODELS,
@@ -98,7 +99,7 @@ def main():
     app.add_handler(CommandHandler("start", on_start))
     app.add_handler(CommandHandler("reset", on_reset))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_message))
-    log.info("Running as %s, model order: %s", PERSONA_NAME, ", ".join(map(str, MODELS)))
+    log.info("Running as %s, AI bot %s, model order: %s", PERSONA_NAME, AI_BOT_NAME, ", ".join(map(str, MODELS)))
     app.run_polling(allowed_updates=Update.ALL_TYPES)
 
 

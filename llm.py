@@ -7,6 +7,7 @@ import re
 from dotenv import load_dotenv
 from openai import AsyncOpenAI
 
+from ai_bots import PROVIDERS, get_ai_bot, model_names
 from prompts import build_system_prompt
 
 load_dotenv()
@@ -37,32 +38,47 @@ class Model:
         return f"{self.provider}/{self.name}"
 
 
-def build_models() -> list[Model]:
+def provider_models(provider: str, api_key: str, names: list[str], base_url: str = "", label: str = "") -> list[Model]:
+    _, default_url, timeout = PROVIDERS[provider]
+    client = AsyncOpenAI(api_key=api_key, base_url=base_url or default_url, timeout=timeout, max_retries=0)
+    return [Model(label or provider, client, name) for name in names]
+
+
+def default_models() -> list[Model]:
     models: list[Model] = []
     if GEMINI_API_KEY:
-        gemini = AsyncOpenAI(
-            api_key=GEMINI_API_KEY,
-            base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
-            timeout=30,
-            max_retries=0,
-        )
-        models += [Model("gemini", gemini, m.strip()) for m in GEMINI_MODELS.split(",") if m.strip()]
+        models += provider_models("gemini", GEMINI_API_KEY, [m.strip() for m in GEMINI_MODELS.split(",") if m.strip()])
     if OPENROUTER_API_KEY:
-        openrouter = AsyncOpenAI(
-            api_key=OPENROUTER_API_KEY,
-            base_url="https://openrouter.ai/api/v1",
-            timeout=45,
-            max_retries=0,
+        models += provider_models(
+            "openrouter", OPENROUTER_API_KEY, [m.strip() for m in OPENROUTER_MODELS.split(",") if m.strip()]
         )
-        models += [
-            Model("openrouter", openrouter, m.strip()) for m in OPENROUTER_MODELS.split(",") if m.strip()
-        ]
-    if not models:
-        raise SystemExit("Set GEMINI_API_KEY and/or OPENROUTER_API_KEY in .env")
     return models
 
 
-MODELS = build_models()
+def ai_bot_models(bot: dict) -> list[Model]:
+    provider = bot["provider"] if bot["provider"] in PROVIDERS else "custom"
+    global_key = {"gemini": GEMINI_API_KEY, "openrouter": OPENROUTER_API_KEY}.get(provider, "")
+    # Local OpenAI-compatible servers often need no key, but the client requires a non-empty one
+    api_key = bot["api_key"] or global_key or "none"
+    return provider_models(provider, api_key, model_names(bot), bot["base_url"], label=provider)
+
+
+def build_models() -> tuple[list[Model], dict | None]:
+    bot_id = os.getenv("AI_BOT", "")
+    bot = get_ai_bot(bot_id) if bot_id else None
+    if bot_id and bot is None:
+        log.warning("AI bot %s no longer exists, using the default models", bot_id)
+    models = ai_bot_models(bot) if bot else []
+    if not bot or (bot["fallback"] and os.getenv("AI_BOT_ONLY") != "1"):
+        models += default_models()
+    if not models:
+        raise SystemExit("No AI models configured. Set GEMINI_API_KEY and/or OPENROUTER_API_KEY, or pick an AI bot with models.")
+    return models, bot
+
+
+MODELS, AI_BOT = build_models()
+TEMPERATURE = float(AI_BOT["temperature"]) if AI_BOT else 0.9
+AI_BOT_NAME = AI_BOT["name"] if AI_BOT else "Default"
 
 
 TYPING_CHARS_PER_SEC = float(os.getenv("TYPING_CHARS_PER_SEC", "15"))
@@ -100,7 +116,7 @@ async def complete(messages: list[dict], temperature: float) -> str:
 
 
 async def generate_reply(history: list[dict]) -> list[str]:
-    content = await complete([{"role": "system", "content": build_system_prompt(PERSONA_NAME, PERSONA_DESCRIPTION)}, *history], temperature=0.9)
+    content = await complete([{"role": "system", "content": build_system_prompt(PERSONA_NAME, PERSONA_DESCRIPTION)}, *history], temperature=TEMPERATURE)
     parts = clean(content)
     if not parts:
         raise RuntimeError("Empty reply")

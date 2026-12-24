@@ -7,3 +7,5 @@ __pycache__/
 *.session-journal
 prompts.json
 accounts.json
+whatsapp_*.sqlite3*
+ai_bots.json
